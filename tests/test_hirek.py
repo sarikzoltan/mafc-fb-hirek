@@ -70,7 +70,7 @@ def test_full_run(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("QUIET_HOURS", "")
     posts = []
     monkeypatch.setattr(m, "resolve_page_token", lambda p, t: "pagetok")
-    monkeypatch.setattr(m, "graph_request", lambda meth, path, params: posts.append(params) or {"id": "1_2"})
+    monkeypatch.setattr(m, "graph_request", lambda meth, path, params: (posts.append(params) if meth == "POST" else None) or {"id": "1_2", "name": "MAFC"})
 
     # 1. futás: csak megjegyzi a meglévőt
     assert m.main() == 0 and posts == []
@@ -101,7 +101,7 @@ def test_max_posts_and_quiet(tmp_path, monkeypatch):
     monkeypatch.setenv("FB_PAGE_ID", "1"); monkeypatch.setenv("FB_TOKEN", "t")
     posts = []
     monkeypatch.setattr(m, "resolve_page_token", lambda p, t: "pt")
-    monkeypatch.setattr(m, "graph_request", lambda *a: posts.append(a) or {"id": "x"})
+    monkeypatch.setattr(m, "graph_request", lambda *a: (posts.append(a) if a[0] == "POST" else None) or {"id": "x", "name": "MAFC"})
     monkeypatch.setenv("QUIET_HOURS", "")
     m.main()
     feeds["https://f/a"] = rss(items)
@@ -110,3 +110,15 @@ def test_max_posts_and_quiet(tmp_path, monkeypatch):
     monkeypatch.setenv("QUIET_HOURS", "")
     m.main(); assert len(posts) == 3          # MAX_POSTS alapértéke
     m.main(); assert len(posts) == 5          # a maradék a következő futáskor
+
+
+def test_bad_token_fails(tmp_path, monkeypatch):
+    (tmp_path / "sources.json").write_text("[]")
+    monkeypatch.setattr(m, "SOURCES_FILE", tmp_path / "sources.json")
+    monkeypatch.setattr(m, "STATE_FILE", tmp_path / "state" / "seen.json")
+    monkeypatch.setenv("FB_PAGE_ID", "1"); monkeypatch.setenv("FB_TOKEN", "bad")
+    monkeypatch.setattr(m, "resolve_page_token", lambda p, t: t)
+    def boom(*a):
+        raise RuntimeError("Invalid OAuth access token")
+    monkeypatch.setattr(m, "graph_request", boom)
+    assert m.main() == 1
