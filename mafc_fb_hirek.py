@@ -182,6 +182,17 @@ def main() -> int:
     print(f"Futás: {now_local:%Y-%m-%d %H:%M} (Budapest) | {'SZÁRAZ FUTÁS' if dry_run else 'éles'}"
           f"{' | csendes óra' if quiet_now else ''}")
 
+    page_token = None
+    if not dry_run:
+        # Token ellenőrzése minden éles futás elején – hiba esetén azonnal kiderül.
+        page_token = resolve_page_token(page_id, token)
+        try:
+            info = graph_request("GET", page_id, {"fields": "name", "access_token": page_token})
+            print(f"Facebook-oldal: {info.get('name')} ({page_id}) – a token érvényes.")
+        except RuntimeError as e:
+            print(f"! A Facebook-token nem működik: {e}")
+            return 1
+
     candidates: list[tuple[datetime, dict, dict]] = []
     errors = 0
     for src in sources:
@@ -209,7 +220,6 @@ def main() -> int:
         print(f"- {src['name']}: {len(items)} cikk, ebből új: {len(new)}")
 
     candidates.sort(key=lambda c: c[0])  # legrégebbi elöl
-    page_token = None
     posted = 0
     post_errors = 0
     for _, src, it in candidates:
@@ -220,8 +230,6 @@ def main() -> int:
         if dry_run:
             print("  ─── PÉLDA-POSZT ───\n" + msg + f"\n  [link: {it['link']}]\n")
         else:
-            if page_token is None:
-                page_token = resolve_page_token(page_id, token)
             try:
                 res = graph_request("POST", f"{page_id}/feed",
                                     {"message": msg, "link": it["link"], "access_token": page_token})
