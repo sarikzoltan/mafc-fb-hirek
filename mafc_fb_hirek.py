@@ -168,7 +168,8 @@ def in_quiet_hours(now_local: datetime, spec: str) -> bool:
 def main() -> int:
     page_id = os.environ.get("FB_PAGE_ID", "").strip()
     token = os.environ.get("FB_TOKEN", "").strip()
-    dry_run = os.environ.get("DRY_RUN") == "1" or not (page_id and token)
+    preview = os.environ.get("PREVIEW") == "1"  # minden forrás legfrissebb cikkét mutatja, nem posztol
+    dry_run = preview or os.environ.get("DRY_RUN") == "1" or not (page_id and token)
     max_posts = int(os.environ.get("MAX_POSTS", "3"))
     max_age = timedelta(days=float(os.environ.get("MAX_AGE_DAYS", "3")))
     quiet = os.environ.get("QUIET_HOURS", "22-7")
@@ -179,11 +180,12 @@ def main() -> int:
     state = json.loads(STATE_FILE.read_text(encoding="utf-8")) if STATE_FILE.exists() else {}
     quiet_now = in_quiet_hours(now_local, quiet)
 
-    print(f"Futás: {now_local:%Y-%m-%d %H:%M} (Budapest) | {'SZÁRAZ FUTÁS' if dry_run else 'éles'}"
+    mode = "ELŐNÉZET" if preview else ("SZÁRAZ FUTÁS" if dry_run else "éles")
+    print(f"Futás: {now_local:%Y-%m-%d %H:%M} (Budapest) | {mode}"
           f"{' | csendes óra' if quiet_now else ''}")
 
     page_token = None
-    if not dry_run:
+    if page_id and token and (not dry_run or preview):
         # Token ellenőrzése minden éles futás elején – hiba esetén azonnal kiderül.
         page_token = resolve_page_token(page_id, token)
         try:
@@ -202,6 +204,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001 – egy forrás hibája ne állítsa meg a többit
             errors += 1
             print(f"! {src['name']}: hírcsatorna-hiba: {e}")
+            continue
+        if preview:
+            latest = max(items, key=lambda it: it["date"] or now) if items else None
+            if latest:
+                print(f"\n=== {src['name']} – legfrissebb cikk ({latest['date']:%Y-%m-%d}) ===")
+                print(build_message(src, latest) + f"\n[link: {latest['link']}]")
             continue
         seen = state.get(sid)
         if seen is None:
