@@ -173,6 +173,7 @@ def main() -> int:
     max_posts = int(os.environ.get("MAX_POSTS", "3"))
     max_age = timedelta(days=float(os.environ.get("MAX_AGE_DAYS", "3")))
     quiet = os.environ.get("QUIET_HOURS", "22-7")
+    force = os.environ.get("FORCE_TITLE", "").strip().lower()  # kézi próba: ezt a cikket most kiteszi
 
     now = datetime.now(timezone.utc)
     now_local = now.astimezone(TZ)
@@ -211,6 +212,12 @@ def main() -> int:
                 print(f"\n=== {src['name']} – legfrissebb cikk ({latest['date']:%Y-%m-%d}) ===")
                 print(build_message(src, latest) + f"\n[link: {latest['link']}]")
             continue
+        if force:
+            for it in items:
+                if force in it["title"].lower():
+                    candidates.append((now, src, it))
+                    print(f"- {src['name']}: kézi közzététel: {it['title']}")
+            continue
         seen = state.get(sid)
         if seen is None:
             # Első alkalom: a meglévő cikkeket csak megjegyezzük, nem posztoljuk.
@@ -231,7 +238,7 @@ def main() -> int:
     posted = 0
     post_errors = 0
     for _, src, it in candidates:
-        if quiet_now or posted >= max_posts:
+        if not force and (quiet_now or posted >= max_posts):
             print(f"  ⏸ később: {src['name']} – {it['title']}")
             continue
         msg = build_message(src, it)
@@ -247,11 +254,16 @@ def main() -> int:
                 post_errors += 1
                 print(f"  ✘ sikertelen: {src['name']} – {it['title']}: {e}")
                 continue
-        state[src["id"]].insert(0, it["id"])
+        state.setdefault(src["id"], [])
+        if it["id"] not in state[src["id"]]:
+            state[src["id"]].insert(0, it["id"])
         posted += 1
 
     for sid in state:
         state[sid] = state[sid][:KEEP_IDS]
+    if force and posted == 0:
+        print(f"! Nem találtam cikket ezzel a címmel: {force!r}")
+        return 1
     if not dry_run or os.environ.get("SAVE_STATE_IN_DRY_RUN") == "1":
         STATE_FILE.parent.mkdir(exist_ok=True)
         STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
