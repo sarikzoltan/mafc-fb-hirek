@@ -9,6 +9,10 @@ on:
         description: "Csak próba (nem posztol)"
         type: boolean
         default: false
+      preview:
+        description: "Előnézet: minden szakosztály legfrissebb cikkét mutatja (nem posztol)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -33,6 +37,7 @@ jobs:
           FB_PAGE_ID: ${{ vars.FB_PAGE_ID }}
           FB_TOKEN: ${{ secrets.FB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          PREVIEW: ${{ inputs.preview && '1' || '0' }}
         run: python mafc_fb_hirek.py
 
       - name: Állapot mentése
