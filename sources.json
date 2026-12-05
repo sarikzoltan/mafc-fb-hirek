@@ -1,0 +1,30 @@
+[
+  {
+    "id": "kosarlabda",
+    "name": "MAFC Kosárlabda",
+    "emoji": "🏀",
+    "hashtag": "MAFCKosár",
+    "feed": "https://mafcbasket.hu/feed/"
+  },
+  {
+    "id": "roplabda",
+    "name": "MAFC Röplabda",
+    "emoji": "🏐",
+    "hashtag": "MAFCRöplabda",
+    "feed": "https://www.mafcvolley.com/blog-feed.xml"
+  },
+  {
+    "id": "martos",
+    "name": "MAFC Martos Basketball",
+    "emoji": "🏀",
+    "hashtag": "MartosBasketball",
+    "feed": "https://martos-basketball.hu/feed/"
+  },
+  {
+    "id": "sulyemeles",
+    "name": "MAFC Súlyemelés",
+    "emoji": "🏋️",
+    "hashtag": "MAFCSúlyemelés",
+    "feed": "https://mafcsulyemeles.hu/feed/"
+  }
+]

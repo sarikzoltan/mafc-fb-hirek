@@ -1,0 +1,47 @@
+name: Szakosztályi hírek -> MAFC Facebook
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"   # félóránként (UTC); a csendes órákat a szkript kezeli
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Csak próba (nem posztol)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mafc-fb-hirek
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Új cikkek közzététele
+        env:
+          FB_PAGE_ID: ${{ vars.FB_PAGE_ID }}
+          FB_TOKEN: ${{ secrets.FB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: python mafc_fb_hirek.py
+
+      - name: Állapot mentése
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain state/)" ]; then
+            git config user.name "mafc-hirek-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add state/
+            git commit -m "Állapot frissítése"
+            git push
+          fi
