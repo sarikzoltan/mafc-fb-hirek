@@ -13,6 +13,10 @@ on:
         description: "Előnézet: minden szakosztály legfrissebb cikkét mutatja (nem posztol)"
         type: boolean
         default: false
+      force_title:
+        description: "Kézi közzététel: a cikk címének egy része (pl. Harcos győzelem)"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -38,6 +42,7 @@ jobs:
           FB_TOKEN: ${{ secrets.FB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
           PREVIEW: ${{ inputs.preview && '1' || '0' }}
+          FORCE_TITLE: ${{ inputs.force_title }}
         run: python mafc_fb_hirek.py
 
       - name: Állapot mentése
