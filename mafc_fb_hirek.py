@@ -62,7 +62,7 @@ def _parse_date(value: str) -> datetime | None:
     return dt.astimezone(timezone.utc)
 
 
-def clean_excerpt(raw: str, title: str = "", limit: int = 280) -> str:
+def clean_excerpt(raw: str, title: str = "", limit: int = 400) -> str:
     """HTML-ből rövid, tiszta bevezető."""
     text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw or "", flags=re.S | re.I)
     text = re.sub(r"<[^>]+>", " ", text)
@@ -74,11 +74,22 @@ def clean_excerpt(raw: str, title: str = "", limit: int = 280) -> str:
         text = re.sub(rf"\s*(A\(z\)|Az|A)\s+{t}\s+bejegyzés először.*$", "", text, flags=re.S)
         text = re.sub(rf"\s*The post\s+{t}\s+appeared first on.*$", "", text, flags=re.S)
     text = re.sub(r"\s*The post\s.{0,300}?\sappeared first on.*$", "", text, flags=re.S)
-    text = re.sub(r"\[(…|&hellip;|\.\.\.)\]", "…", text)
+    text = re.sub(r"\s*\[(…|&hellip;|\.\.\.)\]\s*$", "", text)
     text = re.sub(r"\s+", " ", text).strip()
+    # Csak teljes mondatokat tartunk meg: a csonka (…-ra vagy ...-ra végződő) maradékot levágjuk.
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ0-9„\"])", text)
+    out = ""
+    for sent in sentences:
+        if sent.endswith(("…", "...")) or not sent.endswith((".", "!", "?")):
+            break
+        if out and len(out) + 1 + len(sent) > limit:
+            break
+        out = f"{out} {sent}".strip()
+    if out:
+        return out
+    # Nincs teljes mondat: szóhatáron vágunk.
     if len(text) > limit:
-        cut = text[:limit].rsplit(" ", 1)[0].rstrip(",.;:–- ")
-        text = cut + "…"
+        text = text[:limit].rsplit(" ", 1)[0].rstrip(",.;:–- ") + "…"
     return text
 
 
@@ -127,7 +138,7 @@ def build_message(src: dict, item: dict) -> str:
     excerpt = clean_excerpt(item["summary"], item["title"])
     if excerpt and excerpt.lower() != item["title"].lower():
         parts += ["", excerpt]
-    parts += ["", f"#MAFC #{src['hashtag']}"]
+    parts += ["", "👉 A teljes cikk a linkre kattintva olvasható.", "", f"#MAFC #{src['hashtag']}"]
     return "\n".join(parts)
 
 
